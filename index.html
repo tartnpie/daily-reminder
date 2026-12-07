@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>今日天氣 · 食藥時間表</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #e9f1f6;
+    --card: #ffffff;
+    --ink: #12263a;
+    --muted: #586a7a;
+    --line: #d7e2ea;
+    --sky: #1b6ca8;
+    --sky-soft: #e2eff8;
+    --dry: #1f7a4d;
+    --dry-soft: #e4f4ea;
+    --amber: #a85d00;
+    --amber-soft: #fff3d6;
+    --warn: #a3271f;
+    --warn-soft: #fdeceb;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 18px; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+
+  /* Header */
+  .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+  .top h1 { margin: 0; font-size: 1.7rem; line-height: 1.25; letter-spacing: .02em; }
+  .top p { margin: .2rem 0 0; color: var(--muted); }
+  button {
+    font: inherit; font-weight: 600; color: #fff; background: var(--sky);
+    border: 0; border-radius: 999px; padding: .55rem 1.3rem; cursor: pointer;
+  }
+  button:hover { background: #155a8d; }
+  button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+  button:disabled { opacity: .6; cursor: wait; }
+
+  /* Cards */
+  .card {
+    background: var(--card); border-radius: 20px; padding: 1.4rem 1.5rem;
+    box-shadow: 0 1px 2px rgba(18, 38, 58, .06), 0 8px 24px rgba(18, 38, 58, .06);
+    margin-bottom: 1.5rem;
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .card-head h2 { margin: 0; font-size: 1.3rem; }
+  .card-head span { color: var(--muted); font-size: .85rem; }
+  .status { color: var(--muted); padding: .5rem 0; }
+  .status.error { color: var(--warn); font-weight: 600; }
+
+  /* Weather */
+  .wx-main { display: grid; grid-template-columns: auto 1fr; gap: 1.5rem; align-items: center; }
+  .wx-icon { margin: 0; text-align: center; background: var(--sky-soft); border-radius: 18px; padding: 1rem 1.25rem; min-width: 9.5rem; }
+  .wx-icon img { width: 96px; height: 96px; display: block; margin: 0 auto; }
+  .wx-icon .emoji { font-size: 4.2rem; line-height: 1.2; display: block; }
+  .wx-icon figcaption { font-weight: 700; font-size: 1.15rem; margin-top: .35rem; }
+  .wx-stats { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+  .wx-stats div { min-width: 0; }
+  .wx-stats dt { color: var(--muted); font-size: .9rem; }
+  .wx-stats dd { margin: 0; font-weight: 700; font-size: 1.6rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .wx-stats .now dd { font-size: 3.4rem; line-height: 1.1; color: var(--sky); }
+  .wx-stats small { font-size: .5em; font-weight: 600; margin-left: .1em; }
+
+  .warnings { list-style: none; margin: 1.1rem 0 0; padding: 0; }
+  .warnings li { background: var(--warn-soft); color: var(--warn); border-radius: 12px; padding: .6rem .9rem; margin-top: .5rem; font-weight: 600; }
+
+  .rain { margin-top: 1.1rem; border-radius: 16px; padding: 1rem 1.15rem; }
+  .rain.wet { background: var(--sky-soft); }
+  .rain.dry { background: var(--dry-soft); }
+  .rain h3 { margin: 0; font-size: 1.1rem; }
+  .rain.wet h3 { color: var(--sky); }
+  .rain.dry h3 { color: var(--dry); }
+  .chips { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; margin: .7rem 0 0; padding: 0; }
+  .chips:empty { display: none; }
+  .chips li { background: #fff; border: 1.5px solid var(--sky); color: var(--ink); border-radius: 999px; padding: .25rem .85rem; font-weight: 600; }
+  .rain p { margin: .6rem 0 0; color: var(--muted); font-size: .92rem; }
+  .rain p:empty { display: none; }
+
+  .forecast { margin: 1.1rem 0 0; padding-top: 1rem; border-top: 1px solid var(--line); }
+  .forecast strong { display: block; font-size: .9rem; color: var(--muted); font-weight: 600; }
+
+  /* Medication table */
+  table { width: 100%; border-collapse: collapse; }
+  thead th { text-align: left; font-size: .9rem; color: var(--muted); font-weight: 600; padding: .4rem .75rem; border-bottom: 2px solid var(--line); white-space: nowrap; }
+  tbody th, tbody td { padding: .9rem .75rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+  tbody th { font-size: 1.15rem; white-space: nowrap; }
+  .med { font-weight: 700; font-size: 1.15rem; }
+  .badge { display: inline-block; border-radius: 999px; padding: .15rem .8rem; font-weight: 600; font-size: .95rem; white-space: nowrap; }
+  .badge.empty { background: var(--amber-soft); color: var(--amber); }
+  .badge.after { background: var(--dry-soft); color: var(--dry); }
+  .badge.either { background: var(--sky-soft); color: var(--sky); }
+  .none { color: var(--muted); }
+  tr.next { background: var(--amber-soft); box-shadow: inset 5px 0 0 #e0a100; }
+  .next-tag { display: inline-block; margin-left: .5rem; background: #e0a100; color: #fff; border-radius: 6px; padding: 0 .45rem; font-size: .75rem; font-weight: 700; vertical-align: middle; }
+
+  footer { color: var(--muted); font-size: .85rem; text-align: center; }
+
+  @media (max-width: 640px) {
+    .wx-main { grid-template-columns: 1fr; }
+    .wx-stats { grid-template-columns: 1fr 1fr; }
+    .wx-stats .now { grid-column: 1 / -1; }
+    table, tbody, tr, tbody th, td { display: block; }
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    tbody tr { border: 1px solid var(--line); border-radius: 14px; padding: .7rem 1rem; margin-bottom: .75rem; }
+    tbody th, tbody td { border: 0; padding: .2rem 0; }
+    td { display: flex; gap: .75rem; align-items: baseline; }
+    td::before { content: attr(data-label); color: var(--muted); font-size: .9rem; flex: none; min-width: 5.5em; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <h1>今日天氣 · 食藥時間表</h1>
+      <p id="today"></p>
+    </div>
+    <button id="refresh" type="button">更新天氣</button>
+  </header>
+
+  <!-- Section 1: 天氣 -->
+  <section class="card" aria-labelledby="wx-title">
+    <div class="card-head">
+      <h2 id="wx-title">天氣</h2>
+      <span>資料來源:香港天文台 <span id="updated"></span></span>
+    </div>
+
+    <div id="wx-status" class="status" role="status">載入天氣資料中…</div>
+
+    <div id="wx-body" hidden>
+      <div class="wx-main">
+        <figure class="wx-icon">
+          <img id="wx-img" alt="" width="96" height="96">
+          <span id="wx-emoji" class="emoji" hidden></span>
+          <figcaption id="wx-label"></figcaption>
+        </figure>
+        <dl class="wx-stats">
+          <div class="now"><dt>現時氣溫</dt><dd><span id="t-now">--</span><small>℃</small></dd></div>
+          <div><dt id="range-label">今日氣溫</dt><dd id="t-range">--</dd></div>
+          <div><dt>濕度</dt><dd><span id="rh">--</span><small>%</small></dd></div>
+        </dl>
+      </div>
+
+      <ul id="warnings" class="warnings"></ul>
+
+      <div id="rain" class="rain dry">
+        <h3 id="rain-title"></h3>
+        <ul id="rain-chips" class="chips"></ul>
+        <p id="rain-note"></p>
+      </div>
+
+      <p class="forecast"><strong id="fc-period">天文台天氣預測</strong><span id="fc-text"></span></p>
+    </div>
+  </section>
+
+  <!-- Section 2: 食藥時間表 -->
+  <section class="card" aria-labelledby="med-title">
+    <div class="card-head">
+      <h2 id="med-title">食藥時間表</h2>
+    </div>
+    <table id="meds">
+      <thead>
+        <tr><th scope="col">時間</th><th scope="col">藥物</th><th scope="col">劑量</th><th scope="col">空肚/餐後</th><th scope="col">備註</th></tr>
+      </thead>
+      <tbody>
+        <!-- data-time = 由午夜起計嘅分鐘 (8:00 = 480) -->
+        <tr data-time="480">
+          <th scope="row">早上 8 點</th>
+          <td data-label="藥物" class="med">尿酸藥</td>
+          <td data-label="劑量">1 粒</td>
+          <td data-label="空肚/餐後"><span class="badge empty">空肚</span></td>
+          <td data-label="備註" class="none">—</td>
+        </tr>
+        <tr data-time="540">
+          <th scope="row">早上 9 點</th>
+          <td data-label="藥物" class="med">B12</td>
+          <td data-label="劑量">1 粒</td>
+          <td data-label="空肚/餐後"><span class="badge either">早餐前/後</span></td>
+          <td data-label="備註"><strong>會精神</strong></td>
+        </tr>
+        <tr data-time="780">
+          <th scope="row">下午 1 點</th>
+          <td data-label="藥物" class="med">鈣片</td>
+          <td data-label="劑量">1 粒</td>
+          <td data-label="空肚/餐後"><span class="badge after">午餐後</span></td>
+          <td data-label="備註" class="none">—</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>天氣資料每 10 分鐘自動更新一次</footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+
+  const API = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?lang=tc&dataType=';
+  const OCF = 'https://maps.weather.gov.hk/ocf/dat/HKO.xml'; // 天文台自動分區天氣預報 (每 3 小時天氣圖示)
+  const ICON_URL = n => `https://www.hko.gov.hk/images/HKOWxIconOutline/pic${n}.png`;
+  const RAIN = new Set([53, 54, 62, 63, 64, 65]);
+
+  // 天文台天氣圖示編號 -> [文字, 後備 emoji]
+  const ICONS = {
+    50: ['天晴', '☀️'], 51: ['間中有陽光', '🌤️'], 52: ['短暫陽光', '⛅'],
+    53: ['間中有陽光,有驟雨', '🌦️'], 54: ['驟雨', '🌦️'],
+    60: ['多雲', '☁️'], 61: ['密雲', '☁️'],
+    62: ['微雨', '🌧️'], 63: ['落雨', '🌧️'], 64: ['大雨', '🌧️'], 65: ['雷暴', '⛈️'],
+    70: ['天色良好', '🌙'], 71: ['天色良好', '🌙'], 72: ['天色良好', '🌙'],
+    73: ['天色良好', '🌙'], 74: ['天色良好', '🌙'], 75: ['天色良好', '🌙'],
+    76: ['大致多雲', '☁️'], 77: ['天色大致良好', '🌙'],
+    80: ['大風', '💨'], 81: ['乾燥', '🍂'], 82: ['潮濕', '💧'],
+    83: ['有霧', '🌫️'], 84: ['薄霧', '🌫️'], 85: ['煙霞', '🌫️'],
+    90: ['炎熱', '🥵'], 91: ['和暖', '🙂'], 92: ['清涼', '🧥'], 93: ['寒冷', '🥶']
+  };
+
+  // ---- 香港時間工具 (唔受裝置時區影響) ----
+  const hk = (offsetMs = 0) => new Date(Date.now() + 8 * 3600e3 + offsetMs);
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = d => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+  const hourKey = d => ymd(d) + pad(d.getUTCHours());
+  const fmtHour = h => {
+    const part = h < 6 ? '凌晨' : h < 12 ? '早上' : h === 12 ? '中午' : h < 18 ? '下午' : '晚上';
+    return `${part} ${h % 12 || 12} 時`;
+  };
+
+  async function getJSON(url, ms = 12000) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms);
+    try {
+      const res = await fetch(url, { signal: ctl.signal, cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // 由預報文字搵出最低/最高氣溫
+  function parseTemps(text = '') {
+    const range = text.match(/氣溫介乎(?:約)?(\d{1,2})(?:度)?[至到](\d{1,2})度/);
+    if (range) return { min: +range[1], max: +range[2] };
+    const lo = text.match(/最低氣溫[^\d。]{0,6}(\d{1,2})度/);
+    const hi = text.match(/最高氣溫[^\d。]{0,6}(\d{1,2})度/);
+    return { min: lo ? +lo[1] : null, max: hi ? +hi[1] : null };
+  }
+
+  function renderCurrent(now) {
+    const temps = now.temperature?.data || [];
+    const t = temps.find(d => d.place === '香港天文台') || temps[0];
+    $('t-now').textContent = t ? t.value : '--';
+    $('rh').textContent = now.humidity?.data?.[0]?.value ?? '--';
+
+    const code = Array.isArray(now.icon) ? Number(now.icon[0]) : NaN;
+    const [label, emoji] = ICONS[code] || ['', '🌡️'];
+    const img = $('wx-img'), em = $('wx-emoji');
+    em.textContent = emoji;
+    $('wx-label').textContent = label;
+    if (ICONS[code]) {
+      img.onerror = () => { img.hidden = true; em.hidden = false; };
+      img.onload = () => { img.hidden = false; em.hidden = true; };
+      img.alt = label;
+      img.src = ICON_URL(code);
+    } else {
+      img.hidden = true; em.hidden = false;
+    }
+
+    const list = $('warnings');
+    list.replaceChildren();
+    const msgs = Array.isArray(now.warningMessage) ? now.warningMessage : [];
+    msgs.filter(Boolean).forEach(m => {
+      const li = document.createElement('li');
+      li.textContent = '⚠️ ' + m;
+      list.append(li);
+    });
+
+    if (now.updateTime) {
+      const time = new Date(now.updateTime).toLocaleTimeString('zh-HK',
+        { timeZone: 'Asia/Hong_Kong', hour: 'numeric', minute: '2-digit' });
+      $('updated').textContent = `· ${time} 更新`;
+    }
+    return code;
+  }
+
+  function renderRange(flw, ocfDay) {
+    const period = flw?.forecastPeriod || '';
+    const forToday = !period || period.includes('今日');
+    let { min, max } = parseTemps(flw?.forecastDesc);
+    let label = forToday ? '今日氣溫' : '今晚至明日氣溫';
+
+    const oMin = ocfDay?.ForecastMinimumTemperature, oMax = ocfDay?.ForecastMaximumTemperature;
+    if (!forToday && oMin != null && oMax != null) {
+      min = Math.round(oMin); max = Math.round(oMax); label = '今日氣溫';
+    } else {
+      if (min == null && oMin != null) min = Math.round(oMin);
+      if (max == null && oMax != null) max = Math.round(oMax);
+    }
+
+    $('range-label').textContent = label;
+    $('t-range').textContent =
+      min != null && max != null ? `${Math.min(min, max)}℃ – ${Math.max(min, max)}℃`
+      : max != null ? `最高約 ${max}℃`
+      : min != null ? `最低約 ${min}℃`
+      : '未有資料';
+  }
+
+  function renderRain(now, flw, ocf, ocfDay, code) {
+    const box = $('rain'), chips = $('rain-chips');
+    chips.replaceChildren();
+
+    const maxRain = Math.max(0, ...(now.rainfall?.data || []).map(d => Number(d.max) || 0));
+    const rainingNow = RAIN.has(code) || maxRain > 0;
+
+    const hourly = Array.isArray(ocf?.HourlyWeatherForecast) ? ocf.HourlyWeatherForecast : null;
+    const from = hourKey(hk(-3600e3)), to = hourKey(hk(24 * 3600e3)), today = ymd(hk());
+    const slots = (hourly || []).filter(h => {
+      const k = String(h.ForecastHour);
+      return k.length === 10 && k >= from && k <= to && RAIN.has(Number(h.ForecastWeather));
+    });
+    const textHasRain = /[雨雷]/.test(flw?.forecastDesc || '');
+
+    slots.forEach(s => {
+      const k = String(s.ForecastHour);
+      const day = k.slice(0, 8) === today ? '今日' : '聽日';
+      const thunder = Number(s.ForecastWeather) === 65;
+      const li = document.createElement('li');
+      li.textContent = `${thunder ? '⛈️' : '🌧️'} ${day}${fmtHour(+k.slice(8))}前後`;
+      chips.append(li);
+    });
+
+    let title;
+    if (rainingNow && slots.length) title = '☔ 而家有雨,以下時段仲有機會落雨';
+    else if (rainingNow) title = '☔ 而家有雨,出門記得帶遮';
+    else if (slots.length) title = '☔ 預計以下時段有機會落雨';
+    else if (textHasRain) title = '☔ 天氣預測提到有雨,但未有確實時段';
+    else if (hourly) title = '✅ 未來 24 小時預計唔會落雨';
+    else title = '✅ 天氣預測未有提及落雨';
+    $('rain-title').textContent = title;
+
+    const wet = rainingNow || slots.length > 0 || textHasRain;
+    box.className = 'rain ' + (wet ? 'wet' : 'dry');
+
+    const notes = [];
+    if (ocfDay?.ForecastChanceOfRain) notes.push(`今日降雨概率 ${ocfDay.ForecastChanceOfRain}`);
+    if (slots.length) notes.push('時段係天文台電腦模式每 3 小時嘅估算,只供參考');
+    else if (textHasRain) notes.push('詳情請睇下面嘅天氣預測');
+    $('rain-note').textContent = notes.join(' · ');
+  }
+
+  let hasData = false;
+
+  async function load() {
+    const btn = $('refresh'), status = $('wx-status');
+    btn.disabled = true;
+    try {
+      const [nowR, flwR, ocfR] = await Promise.allSettled([
+        getJSON(API + 'rhrread'),
+        getJSON(API + 'flw'),
+        getJSON(OCF, 8000)
+      ]);
+      if (nowR.status !== 'fulfilled') throw nowR.reason;
+
+      const now = nowR.value;
+      const flw = flwR.status === 'fulfilled' ? flwR.value : null;
+      const ocf = ocfR.status === 'fulfilled' ? ocfR.value : null;
+      const today = ymd(hk());
+      const ocfDay = Array.isArray(ocf?.DailyForecast)
+        ? ocf.DailyForecast.find(d => String(d.ForecastDate) === today) : null;
+
+      const code = renderCurrent(now);
+      renderRange(flw, ocfDay);
+      renderRain(now, flw, ocf, ocfDay, code);
+      $('fc-period').textContent = flw?.forecastPeriod || '天文台天氣預測';
+      $('fc-text').textContent = flw?.forecastDesc || '暫時未能取得預測文字。';
+
+      hasData = true;
+      status.hidden = true;
+      status.className = 'status';
+      $('wx-body').hidden = false;
+    } catch (err) {
+      console.error(err);
+      status.hidden = false;
+      status.className = 'status error';
+      status.textContent = hasData
+        ? '更新失敗,以下係上一次嘅資料。請檢查網絡再撳「更新天氣」。'
+        : '暫時攞唔到天文台資料。請檢查網絡再撳「更新天氣」。';
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // 標示下一次食藥時間
+  function markNextDose() {
+    const d = hk();
+    const mins = d.getUTCHours() * 60 + d.getUTCMinutes();
+    const rows = [...document.querySelectorAll('#meds tbody tr')];
+    rows.forEach(r => { r.classList.remove('next'); r.querySelector('.next-tag')?.remove(); });
+    const upcoming = rows.find(r => Number(r.dataset.time) >= mins);
+    const row = upcoming || rows[0];
+    if (!row) return;
+    row.classList.add('next');
+    const tag = document.createElement('span');
+    tag.className = 'next-tag';
+    tag.textContent = upcoming ? '下一次' : '聽日';
+    row.querySelector('th').append(tag);
+  }
+
+  $('today').textContent = new Date().toLocaleDateString('zh-HK',
+    { timeZone: 'Asia/Hong_Kong', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+  $('refresh').addEventListener('click', load);
+
+  load();
+  markNextDose();
+  setInterval(load, 10 * 60 * 1000);
+  setInterval(markNextDose, 60 * 1000);
+})();
+</script>
+</body>
+</html>
